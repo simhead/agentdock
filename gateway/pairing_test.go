@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -168,8 +169,31 @@ func TestPairedOAuthRequiresOwnerAndPKCE(t *testing.T) {
 	if nextBearer == "" || nextBearer == bearer || nextRefresh == "" || nextRefresh == refresh {
 		t.Fatal("tokens did not rotate")
 	}
-	if info, _ := oidc.introspect(t.Context(), nextBearer); !info.Active {
-		t.Fatal("rotated bearer token is inactive")
+	reads := 0
+	mcpHandler := newEdgeHandler(granted, oidc.introspect, func(_ context.Context, pkg string, limit int) ([]notificationPreview, error) {
+		if pkg != "com.kakao.talk" || limit != 1 {
+			t.Errorf("unexpected notification read for %q with limit %d", pkg, limit)
+		}
+		reads++
+		return []notificationPreview{{Package: pkg, Text: "fixture preview"}}, nil
+	}, func() time.Time { return now })
+	call := func(access string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, origin+"/mcp", strings.NewReader(
+			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"phone_notifications","arguments":{"package":"com.kakao.talk","limit":1}}}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+		req.Header.Set("Authorization", "Bearer "+access)
+		result := httptest.NewRecorder()
+		oidc.withMCP(mcpHandler).ServeHTTP(result, req)
+		return result
+	}
+	if first := call(nextBearer); first.Code != http.StatusOK || reads != 1 ||
+		!strings.Contains(first.Body.String(), "fixture preview") {
+		t.Fatalf("first notification call after refresh failed, status=%d, reads=%d", first.Code, reads)
+	}
+	if stale := call(bearer); stale.Code != http.StatusUnauthorized || reads != 1 {
+		t.Fatal("expired token reached the notification reader")
 	}
 	saved, err := os.ReadFile(statePath)
 	if err != nil || strings.Contains(string(saved), nextBearer) || strings.Contains(string(saved), nextRefresh) {

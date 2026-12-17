@@ -93,6 +93,27 @@ func funnelHandler(cfg edgeConfig, introspect introspectToken, read notification
 	return funnelOrigin(host, newEdgeHandler(cfg, introspect, read, now))
 }
 
+func newFunnelHTTPServer(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error)) *http.Server {
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
+	return &http.Server{
+		// ListenFunnel wraps the listener in TLS before http.Server.Serve.
+		// Advertise ALPN on that listener as well as enabling HTTP/2 on the server.
+		TLSConfig: &tls.Config{
+			MinVersion:     tls.VersionTLS12,
+			NextProtos:     []string{"h2", "http/1.1"},
+			GetCertificate: getCertificate,
+		},
+		Protocols:         protocols,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       8 * time.Second,
+		WriteTimeout:      12 * time.Second,
+		IdleTimeout:       30 * time.Second,
+		MaxHeaderBytes:    8 << 10,
+	}
+}
+
 func funnelOrigin(host string, protected http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.EqualFold(r.Host, host) && !strings.EqualFold(r.Host, host+":443") {
@@ -255,8 +276,8 @@ func serveFunnel(ctx context.Context, configPath, stateDir, pairingPath string, 
 		return err
 	}
 	edge := cfg.edgeConfig(host)
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: client.GetCertificate}
-	listener, err := node.ListenFunnel("tcp", ":443", tsnet.FunnelOnly(), tsnet.FunnelTLSConfig(tlsConfig))
+	server := newFunnelHTTPServer(client.GetCertificate)
+	listener, err := node.ListenFunnel("tcp", ":443", tsnet.FunnelOnly(), tsnet.FunnelTLSConfig(server.TLSConfig.Clone()))
 	if err != nil {
 		return fmt.Errorf("Funnel: check MagicDNS, HTTPS, and Funnel permission: %w", err)
 	}
@@ -276,11 +297,7 @@ func serveFunnel(ctx context.Context, configPath, stateDir, pairingPath string, 
 	} else {
 		handler = funnelHandler(edge, tokenIntrospector(cfg.Introspection, cfg.IntrospectionID, cfg.IntrospectionSecret), read, time.Now)
 	}
-	server := &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 8 * time.Second,
-		WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10,
-	}
+	server.Handler = handler
 	defer server.Close()
 	stopShutdown := context.AfterFunc(ctx, func() { _ = server.Close() })
 	defer stopShutdown()

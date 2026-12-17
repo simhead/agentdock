@@ -557,11 +557,25 @@ func (p *pairingIssuer) withMCP(mcp http.Handler) http.Handler {
 
 func auditPairedNotifications(read notificationReader) notificationReader {
 	return func(ctx context.Context, pkg string, limit int) ([]notificationPreview, error) {
+		grant, _ := ctx.Value(grantKey{}).(agentGrant)
+		start := time.Now()
+		log.Printf("On-device MCP: notification read started client=%q package=%q", grant.clientID, pkg)
 		previews, err := read(ctx, pkg, limit)
+		elapsed := time.Since(start).Milliseconds()
 		if err == nil {
-			grant, _ := ctx.Value(grantKey{}).(agentGrant)
-			log.Printf("On-device MCP: client=%q package=%q previews=%d", grant.clientID, pkg, len(previews))
+			log.Printf("On-device MCP: notification read finished client=%q package=%q outcome=ok duration_ms=%d previews=%d",
+				grant.clientID, pkg, elapsed, len(previews))
+			return previews, nil
 		}
+		outcome := "error"
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			outcome = "deadline"
+		case errors.Is(err, context.Canceled):
+			outcome = "canceled"
+		}
+		log.Printf("On-device MCP: notification read finished client=%q package=%q outcome=%s duration_ms=%d",
+			grant.clientID, pkg, outcome, elapsed)
 		return previews, err
 	}
 }
