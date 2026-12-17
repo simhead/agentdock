@@ -34,7 +34,8 @@ func gatewayHandler(bridge *pipeBridge, token string) http.Handler {
 		}
 		return nil, status, nil
 	})
-	addNotificationTool(server, bridge.notifications)
+	addNotificationTool(server, notificationTool, bridge.notifications)
+	addNotificationTool(server, notificationHistoryTool, bridge.notificationHistory)
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	expected := sha256.Sum256([]byte(token))
@@ -89,7 +90,7 @@ func run() error {
 		go func() {
 			defer close(funnelDone)
 			runFunnel(ctx, config, os.Getenv("AGENTDOCK_FUNNEL_STATE_DIR"),
-				os.Getenv("AGENTDOCK_FUNNEL_STATUS"), bridge.notifications)
+				os.Getenv("AGENTDOCK_FUNNEL_STATUS"), bridge)
 		}()
 		defer func() {
 			cancel()

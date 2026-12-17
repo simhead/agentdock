@@ -18,6 +18,15 @@
     <string name="save_notification_sources">Save allowed apps</string>
     <string name="invalid_notification_sources">Enter up to 20 exact Android package IDs.</string>
     <string name="notification_sources_saved">Notification sources saved</string>
+    <string name="notification_history_title">Notification history</string>
+    <string name="notification_history_help">Choose apps to save new previews on this device. Paired agents with access to an enabled app can read its previews from the past 7 days. History holds up to 200 previews in total.</string>
+    <string name="notification_history_requires_sources">Add an allowed app before enabling history.</string>
+    <string name="notification_history_save">Save history settings</string>
+    <string name="notification_history_saved">Notification history settings saved</string>
+    <string name="notification_history_error">Could not update notification history.</string>
+    <string name="notification_history_clear">Clear saved history</string>
+    <string name="notification_history_clear_confirm">Delete all saved notification previews? New previews will still be saved for apps with history enabled.</string>
+    <string name="notification_history_cleared">Saved notification history cleared</string>
     <string name="open_notification_access">Open Android notification access</string>
     <string name="funnel_title">Tailscale Funnel</string>
     <string name="funnel_description">Publish the read-only notification tool over HTTPS. Pair clients on this device or import an external OAuth configuration.</string>

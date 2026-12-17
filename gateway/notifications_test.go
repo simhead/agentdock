@@ -4,10 +4,49 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestNotificationHistoryOverLocalMCP(t *testing.T) {
+	replies, responder := io.Pipe()
+	receiver, requests := io.Pipe()
+	t.Cleanup(func() { _ = replies.Close(); _ = receiver.Close() })
+	seen := make(chan bridgeRequest, 1)
+	go func() {
+		defer responder.Close()
+		var request bridgeRequest
+		if json.NewDecoder(receiver).Decode(&request) == nil {
+			seen <- request
+			_ = json.NewEncoder(responder).Encode(bridgeReply{Notifications: []notificationPreview{
+				{Package: "com.kakao.talk", Text: "newer"},
+				{Package: "com.kakao.talk", Text: "earlier"},
+				{Package: "com.other.app", Text: "private other app"},
+			}})
+		}
+	}()
+	const token = "test-local-history-token"
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"phone_notification_history","arguments":{"package":"com.kakao.talk","limit":3}}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	req.Header.Set("Authorization", "Bearer "+token)
+	result := httptest.NewRecorder()
+	gatewayHandler(newPipeBridge(replies, requests), token).ServeHTTP(result, req)
+	body := result.Body.String()
+	if result.Code != http.StatusOK || !strings.Contains(body, "newer") || !strings.Contains(body, "earlier") ||
+		strings.Contains(body, "private other app") {
+		t.Fatalf("unexpected notification history response: %d %s", result.Code, body)
+	}
+	request := <-seen
+	if request.Action != "phone_notification_history" || request.Package != "com.kakao.talk" || request.Limit != 3 {
+		t.Fatalf("incorrect history bridge request: %+v", request)
+	}
+}
 
 func TestNotificationBridgeLimitsAndFiltersSource(t *testing.T) {
 	replies, responder := io.Pipe()
