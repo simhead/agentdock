@@ -92,4 +92,6 @@ Pair once after upgrading from 0.3.2 or earlier to receive a refresh token. Agen
 
 If the pairing page reports an invalid authorization request, compare the rejected field with the connector settings or the client’s registered callback.
 
+If a read-only `phone_notifications` call times out, retry the read once using the saved connector. The public gateway supports HTTP/2 connection reuse and HTTP/1.1. A timeout can occur before a tool request reaches the gateway. The local gateway log records successful OAuth refreshes and Android read timing without recording tokens or notification contents.
+
 For another OAuth client, import a configuration with `hostname` and a `clients` object keyed by client ID. Each client has a `redirect_uris` array of exact callbacks and a `packages` array of allowed Android package IDs. Use this configuration with the on-device OAuth start button.
