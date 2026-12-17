@@ -57,6 +57,8 @@ class GatewayService : Service() {
                     FunnelSettings.config(this)
                 }
                 builder.environment().apply {
+                    // Some Android versions launch the gateway without a writable default log directory.
+                    put("TS_LOGS_DIR", cacheDir.absolutePath)
                     put("AGENTDOCK_FUNNEL_CONFIG", configFile.absolutePath)
                     put("AGENTDOCK_FUNNEL_STATE_DIR", File(filesDir, "tailscale").absolutePath)
                     put("AGENTDOCK_FUNNEL_STATUS", statusFile.absolutePath)
