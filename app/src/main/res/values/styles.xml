@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.AgentDock" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#206348</item>
+        <item name="android:windowBackground">#F3F5F0</item>
+        <item name="android:statusBarColor">#F3F5F0</item>
+        <item name="android:navigationBarColor">#142C26</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

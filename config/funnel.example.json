@@ -1,0 +1,13 @@
+{
+  "hostname": "agentdock-emulator",
+  "issuer": "https://auth.example.com/realms/agentdock",
+  "introspection_endpoint": "https://auth.example.com/realms/agentdock/protocol/openid-connect/token/introspect",
+  "introspection_client_id": "agentdock-introspection",
+  "introspection_client_secret": "replace-locally",
+  "grants": {
+    "replace-with-muse-client-id": {
+      "subject": "replace-with-your-issuer-subject",
+      "packages": ["com.kakao.talk"]
+    }
+  }
+}

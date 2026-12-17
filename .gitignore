@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+**/build/
+.DS_Store
+local.properties
+*.iml
+config/edge.json
+config/funnel.json
+config/paired-funnel.json
