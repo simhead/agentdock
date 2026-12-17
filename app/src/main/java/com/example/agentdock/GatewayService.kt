@@ -103,6 +103,9 @@ class GatewayService : Service() {
                         "phone_notifications" -> writeReply(output, "notification_listener_unavailable") {
                             DockNotificationListener.read(this, request.getString("package"), request.getInt("limit"))
                         }
+                        "phone_notification_history" -> writeReply(output, "notification_history_unavailable") {
+                            DockNotificationListener.readHistory(this, request.getString("package"), request.getInt("limit"))
+                        }
                         else -> throw IllegalArgumentException("Unsupported local bridge action")
                     }
                 }

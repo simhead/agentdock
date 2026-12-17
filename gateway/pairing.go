@@ -361,6 +361,7 @@ var consentPage = template.Must(template.New("pair").Parse(`<!doctype html>
 <title>Pair with AgentDock</title><main><h1>Pair with AgentDock</h1>
 <p>Client: <strong>{{.Client}}</strong></p><p>Callback: <code>{{.Redirect}}</code></p>
 <p>Allow this client to read notifications from:</p><ul>{{range .Packages}}<li>{{.}}</li>{{end}}</ul>
+<p>This includes saved previews for these apps when you enable notification history on Android.</p>
 <p>Access can renew for up to 30 days. You can revoke it in AgentDock on Android.</p>
 <p>Generate a pairing code in AgentDock on Android and enter it here to approve.</p>
 <form action="/oauth/authorize" method="post"><input type="hidden" name="ticket" value="{{.Ticket}}">

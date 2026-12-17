@@ -41,7 +41,13 @@ The test uses the official Go MCP client and a deterministic pipe responder to e
 2. Tap **Open Android notification access** and grant AgentDock access. Start the local gateway as above.
 3. In MCP Inspector, call `phone_notifications` with `{"package":"com.kakao.talk","limit":5}`. Other apps use the same tool with their package ID. The optional limit is 1–10 and defaults to 5.
 
-The tool returns bounded previews of active notifications from one approved app, most recent first. The agent writes the summary from those previews. Dismissed or hidden messages and chat history are outside this source. AgentDock skips ongoing, grouped summary and secret notifications and does not store notification content. Android and each app determine which preview text is present. This tool exposes no reply or message-sending action.
+The tool returns bounded previews of active notifications from one approved app, most recent first. AgentDock skips ongoing, grouped summary and secret notifications. Android and each app determine which preview text is present. This tool exposes no reply or message-sending action.
+
+### Saved notification history
+
+Open **Notification sources → Notification history**, select KakaoTalk or another allowed app, and tap **Save history settings**. AgentDock starts capturing new previews while Android grants notification access, including when the public gateway is stopped. Select **Clear saved history** to delete saved previews. Disabling history for an app or removing it from the allowed list deletes its saved previews.
+
+The phone stores up to 200 previews across enabled apps and returns only previews from the past seven days. For local development or a paired on-device OAuth client such as Muse, call `phone_notification_history` with `{"package":"com.kakao.talk","limit":10}`. Each call returns at most 10 previews from that package, newest first. A paired client still needs its existing app grant. The tool can return multiple previews after Android replaces or clears a notification. It captures only what Android supplies from the time you opt in.
 
 ## Secure remote MCP pilot
 

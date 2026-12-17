@@ -268,7 +268,46 @@ class MainActivity : Activity() {
             add(button(R.string.open_notification_access) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }, 6)
+            add(text(13f, DockPalette.muted).apply { setText(R.string.notification_history_help) }, 12)
+            add(button(R.string.notification_history_title) { showNotificationHistory() }, 6)
         }
+    }
+
+    private fun showNotificationHistory() {
+        val apps = NotificationSources.allowed(this).sorted()
+        if (apps.isEmpty()) {
+            toast(R.string.notification_history_requires_sources)
+            return
+        }
+        val selected = runCatching { NotificationHistory.sources(this).toMutableSet() }.getOrElse {
+            toast(R.string.notification_history_error)
+            return
+        }
+        val labels = apps.map { if (it == KAKAO_PACKAGE) "KakaoTalk" else it }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.notification_history_title)
+            .setMultiChoiceItems(labels, BooleanArray(apps.size) { apps[it] in selected }) { _, index, checked ->
+                if (checked) selected.add(apps[index]) else selected.remove(apps[index])
+            }
+            .setPositiveButton(R.string.notification_history_save) { _, _ ->
+                runCatching { NotificationHistory.setSources(this, selected.intersect(NotificationSources.allowed(this))) }
+                    .onSuccess { toast(R.string.notification_history_saved) }
+                    .onFailure { toast(R.string.notification_history_error) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.notification_history_clear) { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.notification_history_clear)
+                    .setMessage(R.string.notification_history_clear_confirm)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.notification_history_clear) { _, _ ->
+                        runCatching { NotificationHistory.clear(this) }
+                            .onSuccess { toast(R.string.notification_history_cleared) }
+                            .onFailure { toast(R.string.notification_history_error) }
+                    }
+                    .show()
+            }
+            .show()
     }
 
     private fun sectionTitle(label: Int) = ui.text(19f, DockPalette.ink, strong = true).apply {
@@ -312,10 +351,13 @@ class MainActivity : Activity() {
             if (entries.size > 20 || !entries.all(NotificationSources::isPackageId)) {
                 field.error = getString(R.string.invalid_notification_sources)
             } else {
-                NotificationSources.save(this, entries)
-                renderNotifications()
-                toast(R.string.notification_sources_saved)
-                dialog.dismiss()
+                runCatching { NotificationSources.save(this, entries) }
+                    .onSuccess {
+                        renderNotifications()
+                        toast(R.string.notification_sources_saved)
+                        dialog.dismiss()
+                    }
+                    .onFailure { toast(R.string.notification_history_error) }
             }
         }
     }

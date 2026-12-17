@@ -83,15 +83,22 @@ type introspectToken func(context.Context, string) (tokenInfo, error)
 
 type grantKey struct{}
 
-func newEdgeHandler(cfg edgeConfig, introspect introspectToken, read notificationReader, now func() time.Time) http.Handler {
-	server := mcp.NewServer(&mcp.Implementation{Name: "agentdock-notifications", Version: "0.1.0"}, nil)
-	addNotificationTool(server, func(ctx context.Context, pkg string, limit int) ([]notificationPreview, error) {
+func withNotificationGrant(read notificationReader) notificationReader {
+	return func(ctx context.Context, pkg string, limit int) ([]notificationPreview, error) {
 		grant, ok := ctx.Value(grantKey{}).(agentGrant)
 		if !ok || !grant.allows(pkg) {
 			return nil, errors.New("this client has no notification grant for the requested app")
 		}
 		return read(ctx, pkg, limit)
-	})
+	}
+}
+
+func newEdgeHandler(cfg edgeConfig, introspect introspectToken, read, history notificationReader, now func() time.Time) http.Handler {
+	server := mcp.NewServer(&mcp.Implementation{Name: "agentdock-notifications", Version: "0.1.0"}, nil)
+	addNotificationTool(server, notificationTool, withNotificationGrant(read))
+	if history != nil {
+		addNotificationTool(server, notificationHistoryTool, withNotificationGrant(history))
+	}
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	resource, _ := url.Parse(cfg.Resource)
@@ -291,7 +298,7 @@ func runEdge(path string) error {
 	}
 	server := &http.Server{
 		Addr: cfg.Listen, Handler: newEdgeHandler(cfg, tokenIntrospector(cfg.Introspection, id, secret),
-			localNotificationReader(cfg.PhoneEndpoint, phoneToken), time.Now),
+			localNotificationReader(cfg.PhoneEndpoint, phoneToken), nil, time.Now),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 	}

@@ -176,10 +176,17 @@ func TestPairedOAuthRequiresOwnerAndPKCE(t *testing.T) {
 		}
 		reads++
 		return []notificationPreview{{Package: pkg, Text: "fixture preview"}}, nil
+	}, func(_ context.Context, pkg string, _ int) ([]notificationPreview, error) {
+		if pkg != "com.kakao.talk" {
+			t.Errorf("history reader received an app outside the client grant: %q", pkg)
+		}
+		return []notificationPreview{{Package: pkg, Text: "saved fixture preview"}}, nil
 	}, func() time.Time { return now })
-	call := func(access string) *httptest.ResponseRecorder {
+	call := func(access, tool, pkg string) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+			"params": map[string]any{"name": tool, "arguments": map[string]any{"package": pkg, "limit": 1}}})
 		req := httptest.NewRequest(http.MethodPost, origin+"/mcp", strings.NewReader(
-			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"phone_notifications","arguments":{"package":"com.kakao.talk","limit":1}}}`))
+			string(body)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
 		req.Header.Set("MCP-Protocol-Version", "2025-11-25")
@@ -188,12 +195,20 @@ func TestPairedOAuthRequiresOwnerAndPKCE(t *testing.T) {
 		oidc.withMCP(mcpHandler).ServeHTTP(result, req)
 		return result
 	}
-	if first := call(nextBearer); first.Code != http.StatusOK || reads != 1 ||
+	if first := call(nextBearer, notificationTool, "com.kakao.talk"); first.Code != http.StatusOK || reads != 1 ||
 		!strings.Contains(first.Body.String(), "fixture preview") {
 		t.Fatalf("first notification call after refresh failed, status=%d, reads=%d", first.Code, reads)
 	}
-	if stale := call(bearer); stale.Code != http.StatusUnauthorized || reads != 1 {
+	if stale := call(bearer, notificationTool, "com.kakao.talk"); stale.Code != http.StatusUnauthorized || reads != 1 {
 		t.Fatal("expired token reached the notification reader")
+	}
+	if history := call(nextBearer, notificationHistoryTool, "com.kakao.talk"); history.Code != http.StatusOK ||
+		!strings.Contains(history.Body.String(), "saved fixture preview") {
+		t.Fatal("paired client could not read the approved app's history")
+	}
+	if denied := call(nextBearer, notificationHistoryTool, "com.android.vending"); denied.Code != http.StatusOK ||
+		!strings.Contains(denied.Body.String(), "this client has no notification grant") {
+		t.Fatal("history did not enforce the paired client's package grant")
 	}
 	saved, err := os.ReadFile(statePath)
 	if err != nil || strings.Contains(string(saved), nextBearer) || strings.Contains(string(saved), nextRefresh) {

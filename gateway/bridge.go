@@ -103,6 +103,10 @@ func exchangeBridge(encoder *json.Encoder, replies <-chan []byte, request bridge
 		return bridgeReply{}, errors.New("Android's notification listener is currently disconnected")
 	case "notification_source_not_allowed":
 		return bridgeReply{}, errors.New("allow this app in AgentDock's notification sources on the phone")
+	case "notification_history_disabled":
+		return bridgeReply{}, errors.New("enable notification history for this app in AgentDock on the phone")
+	case "notification_history_unavailable":
+		return bridgeReply{}, errors.New("AgentDock could not read saved notification previews")
 	default:
 		return bridgeReply{}, errors.New("Android bridge could not complete the request")
 	}
@@ -137,7 +141,15 @@ func (b *pipeBridge) status(ctx context.Context) (phoneStatus, error) {
 }
 
 func (b *pipeBridge) notifications(ctx context.Context, pkg string, limit int) ([]notificationPreview, error) {
-	reply, err := b.call(ctx, bridgeRequest{Action: "phone_notifications", Package: pkg, Limit: limit})
+	return b.readNotifications(ctx, notificationTool, pkg, limit)
+}
+
+func (b *pipeBridge) notificationHistory(ctx context.Context, pkg string, limit int) ([]notificationPreview, error) {
+	return b.readNotifications(ctx, notificationHistoryTool, pkg, limit)
+}
+
+func (b *pipeBridge) readNotifications(ctx context.Context, action, pkg string, limit int) ([]notificationPreview, error) {
+	reply, err := b.call(ctx, bridgeRequest{Action: action, Package: pkg, Limit: limit})
 	if err != nil {
 		return nil, err
 	}

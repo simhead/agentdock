@@ -60,7 +60,7 @@ func TestEdgeDiscoveryAndIntrospectionFailure(t *testing.T) {
 	cfg := edgeConfig{Resource: "https://dock.example/mcp", Issuer: "https://id.example"}
 	edge := newEdgeHandler(cfg, func(context.Context, string) (tokenInfo, error) {
 		return tokenInfo{}, errors.New("IdP unavailable")
-	}, nil, time.Now)
+	}, nil, nil, time.Now)
 	meta := httptest.NewRecorder()
 	edge.ServeHTTP(meta, httptest.NewRequest("GET", "https://dock.example/.well-known/oauth-protected-resource/mcp", nil))
 	var document map[string]any
@@ -136,7 +136,7 @@ func TestEdgeRoutesDifferentAgentsThroughPrivateMCP(t *testing.T) {
 		}}
 	edge := httptest.NewTLSServer(newEdgeHandler(cfg,
 		newIntrospectionRequest(issuer.Client(), issuer.URL, "edge-service", "test-secret"),
-		localNotificationReader(phone.URL+"/mcp", testToken), time.Now))
+		localNotificationReader(phone.URL+"/mcp", testToken), nil, time.Now))
 	defer edge.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

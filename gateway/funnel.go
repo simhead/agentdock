@@ -90,7 +90,7 @@ func (c funnelConfig) edgeConfig(host string) edgeConfig {
 
 func funnelHandler(cfg edgeConfig, introspect introspectToken, read notificationReader, now func() time.Time) http.Handler {
 	host := strings.TrimPrefix(strings.TrimSuffix(cfg.Resource, "/mcp"), "https://")
-	return funnelOrigin(host, newEdgeHandler(cfg, introspect, read, now))
+	return funnelOrigin(host, newEdgeHandler(cfg, introspect, read, nil, now))
 }
 
 func newFunnelHTTPServer(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error)) *http.Server {
@@ -173,9 +173,9 @@ func reportTailscaleLogin(ctx context.Context, client *local.Client, report func
 	}
 }
 
-func runFunnel(ctx context.Context, configPath, stateDir, statusPath string, read notificationReader) {
+func runFunnel(ctx context.Context, configPath, stateDir, statusPath string, bridge *pipeBridge) {
 	report := func(state funnelState) error { return writeFunnelState(statusPath, state) }
-	if err := serveFunnel(ctx, configPath, stateDir, statusPath+".pair", report, read); err != nil && ctx.Err() == nil {
+	if err := serveFunnel(ctx, configPath, stateDir, statusPath+".pair", report, bridge); err != nil && ctx.Err() == nil {
 		// In particular, configuration errors must never print the JSON or its secrets.
 		_ = report(funnelState{Status: "failed"})
 		fmt.Fprintln(os.Stderr, err)
@@ -238,7 +238,7 @@ func waitForFunnelSetup(ctx context.Context, client *local.Client, state *ipnsta
 	}
 }
 
-func serveFunnel(ctx context.Context, configPath, stateDir, pairingPath string, report func(funnelState) error, read notificationReader) error {
+func serveFunnel(ctx context.Context, configPath, stateDir, pairingPath string, report func(funnelState) error, bridge *pipeBridge) error {
 	cfg, err := readFunnelConfig(configPath)
 	if err != nil {
 		return errors.New("Funnel: invalid owner configuration")
@@ -292,10 +292,10 @@ func serveFunnel(ctx context.Context, configPath, stateDir, pairingPath string, 
 		defer pairing.close()
 		edge.Issuer = pairing.origin
 		edge.Grants = pairing.grants()
-		mcp := newEdgeHandler(edge, pairing.introspect, auditPairedNotifications(read), time.Now)
+		mcp := newEdgeHandler(edge, pairing.introspect, auditPairedNotifications(bridge.notifications), bridge.notificationHistory, time.Now)
 		handler = funnelOrigin(host, pairing.withMCP(mcp))
 	} else {
-		handler = funnelHandler(edge, tokenIntrospector(cfg.Introspection, cfg.IntrospectionID, cfg.IntrospectionSecret), read, time.Now)
+		handler = funnelHandler(edge, tokenIntrospector(cfg.Introspection, cfg.IntrospectionID, cfg.IntrospectionSecret), bridge.notifications, time.Now)
 	}
 	server.Handler = handler
 	defer server.Close()
